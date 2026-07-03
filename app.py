@@ -13,11 +13,14 @@ in the CLI. Run with:
 Your browser opens automatically at http://localhost:8501
 """
 
+import json
 import os
+import re
+from pathlib import Path
 
 import streamlit as st
 
-from qualify import qualify  # reuses the exact logic the CLI already tested
+from qualify import qualify, to_markdown  # reuses the exact CLI logic
 
 # ---------------------------------------------------------------------------
 # Page setup
@@ -98,17 +101,6 @@ target = st.text_input(
     placeholder="e.g. ascoat.com.au  or  Slip Solutions Sydney",
 )
 
-st.caption("Test companies:")
-c1, c2, c3, c4 = st.columns(4)
-if c1.button("Ascoat", use_container_width=True):
-    st.session_state.target = "ascoat.com.au"; st.rerun()
-if c2.button("Slip Solutions", use_container_width=True):
-    st.session_state.target = "Slip Solutions Sydney"; st.rerun()
-if c3.button("Clean Group", use_container_width=True):
-    st.session_state.target = "commercialcleaning.au"; st.rerun()
-if c4.button("Honesty test", use_container_width=True, help="A company that doesn't exist — should return LOW confidence"):
-    st.session_state.target = "Bluewombat Grip Industries Pty Ltd"; st.rerun()
-
 run = st.button("Qualify lead", type="primary", use_container_width=True)
 
 # ---------------------------------------------------------------------------
@@ -166,6 +158,32 @@ def render(r: dict) -> None:
         )
 
 
+def save_and_offer_downloads(r: dict) -> None:
+    """Write .md + .json to outputs/ (mirrors the CLI) and offer downloads.
+
+    Uses the same to_markdown() the CLI uses, so the UI and command line
+    produce byte-identical report files.
+    """
+    slug = re.sub(r"[^a-z0-9]+", "-", str(r.get("_meta", {}).get("input", "result")).lower()).strip("-")[:60] or "result"
+    md = to_markdown(r)
+    js = json.dumps(r, indent=2)
+
+    saved_note = ""
+    try:
+        outdir = Path("outputs")
+        outdir.mkdir(exist_ok=True)
+        (outdir / f"{slug}.md").write_text(md, encoding="utf-8")
+        (outdir / f"{slug}.json").write_text(js, encoding="utf-8")
+        saved_note = f"Saved to `outputs/{slug}.md` and `outputs/{slug}.json`."
+    except Exception as exc:  # e.g. read-only dir — downloads still work
+        saved_note = f"Couldn't write to outputs/ ({exc}). Use the download buttons below."
+
+    st.caption(saved_note)
+    d1, d2 = st.columns(2)
+    d1.download_button("Download .md report", md, file_name=f"{slug}.md", mime="text/markdown", use_container_width=True)
+    d2.download_button("Download .json", js, file_name=f"{slug}.json", mime="application/json", use_container_width=True)
+
+
 if run:
     if not target.strip():
         st.warning("Enter a company name or URL first.")
@@ -176,5 +194,7 @@ if run:
             try:
                 result = qualify(target.strip())
                 render(result)
+                st.divider()
+                save_and_offer_downloads(result)
             except Exception as exc:
                 st.error(f"Qualification failed: {exc}")
