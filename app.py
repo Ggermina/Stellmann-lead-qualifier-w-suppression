@@ -101,6 +101,17 @@ target = st.text_input(
     placeholder="e.g. ascoat.com.au  or  Slip Solutions Sydney",
 )
 
+st.caption("Test companies:")
+c1, c2, c3, c4 = st.columns(4)
+if c1.button("Ascoat", use_container_width=True):
+    st.session_state.target = "ascoat.com.au"; st.rerun()
+if c2.button("Slip Solutions", use_container_width=True):
+    st.session_state.target = "Slip Solutions Sydney"; st.rerun()
+if c3.button("Clean Group", use_container_width=True):
+    st.session_state.target = "commercialcleaning.au"; st.rerun()
+if c4.button("Honesty test", use_container_width=True, help="A company that doesn't exist — should return LOW confidence"):
+    st.session_state.target = "Bluewombat Grip Industries Pty Ltd"; st.rerun()
+
 run = st.button("Qualify lead", type="primary", use_container_width=True)
 
 # ---------------------------------------------------------------------------
